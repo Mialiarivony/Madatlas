@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Carte Interactive — Campus Demo</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;1,400&family=DM+Sans:wght@300;400&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0f1117;
+      color: #e8e2d9;
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ======= HEADER ======= */
+    header {
+      text-align: center;
+      padding: 40px 20px 20px;
+    }
+    header h1 {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 2rem;
+      color: #e8e2d9;
+      margin-bottom: 8px;
+    }
+    header p {
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #7a7060;
+    }
+
+    /* ======= TABS ======= */
+    .tabs {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      padding: 30px 20px 10px;
+    }
+    .tab {
+      padding: 10px 28px;
+      border: 1px solid #3a3428;
+      background: transparent;
+      color: #7a7060;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      transition: all 0.3s;
+      border-radius: 2px;
+    }
+    .tab.active {
+      background: #c8b99a;
+      color: #0f1117;
+      border-color: #c8b99a;
+    }
+    .tab:hover:not(.active) {
+      border-color: #c8b99a;
+      color: #c8b99a;
+    }
+
+    /* ======= SECTIONS ======= */
+    .section {
+      display: none;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 30px 20px 60px;
+    }
+    .section.active { display: block; }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      margin-bottom: 8px;
+      color: #c8b99a;
+    }
+    .section-desc {
+      font-size: 0.85rem;
+      color: #7a7060;
+      margin-bottom: 24px;
+      line-height: 1.7;
+    }
+    .tag {
+      display: inline-block;
+      background: #1e1e2a;
+      border: 1px solid #3a3428;
+      color: #c8b99a;
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 2px;
+      margin-bottom: 20px;
+    }
+
+    /* ======= SECTION 1 : HTML MAP ======= */
+    .map-container {
+      position: relative;
+      display: inline-block;
+      width: 100%;
+    }
+    .campus-img {
+      width: 100%;
+      border-radius: 4px;
+      display: block;
+    }
+
+    /* Simulation visuelle des zones — normalement HTML MAP est invisible */
+    .zone-overlay {
+      position: absolute;
+      cursor: pointer;
+      transition: all 0.25s;
+    }
+    .zone-overlay:hover {
+      background: rgba(200, 185, 154, 0.35) !important;
+      outline: 2px solid #c8b99a;
+    }
+    .zone-label {
+      position: absolute;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: white;
+      background: rgba(15,17,23,0.75);
+      padding: 3px 8px;
+      border-radius: 2px;
+      pointer-events: none;
+      white-space: nowrap;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* ======= SECTION 2 : SVG ======= */
+    .video-wrapper {
+      position: relative;
+      width: 100%;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #1a1a2e;
+      aspect-ratio: 16/9;
+    }
+
+    .fake-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Image de remplacement (drone campus fictif) */
+    .fake-campus {
+      width: 100%;
+      height: 100%;
+      background:
+        radial-gradient(ellipse at 30% 40%, #2a4a3a 0%, transparent 50%),
+        radial-gradient(ellipse at 70% 60%, #3a3020 0%, transparent 50%),
+        linear-gradient(160deg, #1a2a1a 0%, #2a2010 50%, #1a1a10 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Bâtiments dessinés en CSS pour simuler la vue drone */
+    .batiment {
+      position: absolute;
+      background: #4a3f28;
+      border: 1px solid #6a5a3a;
+    }
+    .bat-a { width: 18%; height: 15%; top: 25%; left: 15%; background: #3d5a3d; border-color: #5a8a5a; }
+    .bat-b { width: 22%; height: 18%; top: 20%; left: 55%; background: #5a4a28; border-color: #8a7040; }
+    .bat-c { width: 15%; height: 12%; top: 55%; left: 35%; background: #3a3050; border-color: #6060a0; }
+    .chemin { position: absolute; background: #8a7a5a; opacity: 0.5; }
+    .chemin-1 { width: 45%; height: 3%; top: 48%; left: 15%; transform: rotate(-5deg); }
+    .chemin-2 { width: 3%; height: 40%; top: 25%; left: 48%; }
+
+    /* La couche SVG par-dessus */
+    .svg-overlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+
+    .zone-svg {
+      fill: rgba(200, 185, 154, 0.08);
+      stroke: #c8b99a;
+      stroke-width: 1.5;
+      stroke-dasharray: 6 3;
+      cursor: pointer;
+      transition: fill 0.3s;
+    }
+    .zone-svg:hover {
+      fill: rgba(200, 185, 154, 0.3);
+      stroke-dasharray: none;
+    }
+
+    .svg-label {
+      fill: #e8e2d9;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    .pulse-dot {
+      cursor: pointer;
+    }
+    .pulse-dot circle.bg {
+      fill: #c8b99a;
+      opacity: 0.2;
+      animation: pulse 2s infinite;
+    }
+    .pulse-dot circle.dot {
+      fill: #c8b99a;
+    }
+    @keyframes pulse {
+      0%, 100% { r: 10; opacity: 0.2; }
+      50% { r: 18; opacity: 0.05; }
+    }
+
+    /* ======= POPUP ======= */
+    .popup {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(10,10,15,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .popup.open { display: flex; }
+    .popup-box {
+      background: #1a1a20;
+      border: 1px solid #3a3428;
+      border-radius: 4px;
+      padding: 40px;
+      max-width: 460px;
+      width: 100%;
+      position: relative;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .popup-icon {
+      font-size: 2.5rem;
+      margin-bottom: 16px;
+    }
+    .popup-title {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 1.5rem;
+      color: #c8b99a;
+      margin-bottom: 10px;
+    }
+    .popup-text {
+      font-size: 0.85rem;
+      color: #7a7060;
+      line-height: 1.8;
+      margin-bottom: 24px;
+    }
+    .popup-close {
+      padding: 10px 24px;
+      background: #c8b99a;
+      color: #0f1117;
+      border: none;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      border-radius: 2px;
+    }
+    .popup-close-x {
+      position: absolute;
+      top: 16px; right: 16px;
+      background: none;
+      border: none;
+      color: #7a7060;
+      font-size: 1.2rem;
+      cursor: pointer;
+    }
+
+    /* ======= CODE BLOCK ======= */
+    .code-block {
+      background: #0a0a12;
+      border: 1px solid #2a2428;
+      border-radius: 4px;
+      padding: 20px;
+      margin-top: 24px;
+      font-family: 'Courier New', monospace;
+      font-size: 0.78rem;
+      line-height: 1.8;
+      color: #a0a0c0;
+      overflow-x: auto;
+    }
+    .code-block .c-tag { color: #c8b99a; }
+    .code-block .c-attr { color: #8aaa8a; }
+    .code-block .c-val { color: #aa8888; }
+    .code-block .c-comment { color: #505060; font-style: italic; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Carte Interactive · Campus</h1>
+  <p>Deux approches comparées — HTML MAP vs SVG superposé</p>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('htmlmap')">① HTML MAP (image fixe)</button>
+  <button class="tab" onclick="showTab('svg')">② SVG superposé (vidéo)</button>
+</div>
+
+<!-- ===== SECTION 1 : HTML MAP ===== -->
+<div class="section active" id="tab-htmlmap">
+  <span class="tag">Technique simple · Image fixe</span>
+  <h2 class="section-title">HTML MAP</h2>
+  <p class="section-desc">
+    Tu poses des <strong>zones cliquables invisibles</strong> sur une image en donnant des coordonnées en pixels.
+    Survole les bâtiments ci-dessous pour voir les zones, et clique pour ouvrir la vidéo liée.
+    <br><em>Limite : ça ne fonctionne que sur une image fixe, pas une vidéo.</em>
+  </p>
+
+  <!-- Simulation visuelle de HTML MAP -->
+  <div class="map-container">
+    <!-- Image simulée du campus (dégradé CSS) -->
+    <div style="width:100%; aspect-ratio:16/9; background: linear-gradient(160deg, #1a2a1a 0%, #2a2010 50%, #1a1a10 100%); border-radius:4px; position:relative; overflow:hidden;">
+      <!-- Bâtiments CSS -->
+      <div class="batiment bat-a"></div>
+      <div class="batiment bat-b"></div>
+      <div class="batiment bat-c"></div>
+      <div class="chemin chemin-1"></div>
+      <div class="chemin chemin-2"></div>
+
+      <!-- ZONES HTML MAP simulées visuellement -->
+      <div class="zone-overlay" style="top:20%; left:12%; width:22%; height:22%; background:rgba(100,200,100,0.08); border: 1px dashed rgba(100,200,100,0.4);"
+           onclick="ouvrirPopup('Bibliothèque', '📚', 'Documentaire sur la bibliothèque du campus — les étudiants, les livres rares, l\'histoire du lieu.')">
+        <div class="zone-label">Bibliothèque</div>
+      </div>
+
+      <div class="zone-overlay" style="top:15%; left:52%; width:26%; height:25%; background:rgba(200,150,50,0.08); border: 1px dashed rgba(200,150,50,0.4);"
+           onclick="ouvrirPopup('Amphithéâtre', '🎭', 'Documentaire sur l\'amphi principal — les cours magistraux, la vie étudiante, les événements.')">
+        <div class="zone-label">Amphithéâtre</div>
+      </div>
+
+      <div class="zone-overlay" style="top:50%; left:32%; width:18%; height:20%; background:rgba(100,100,200,0.08); border: 1px dashed rgba(100,100,200,0.4);"
+           onclick="ouvrirPopup('Laboratoire', '🔬', 'Documentaire sur le labo — les recherches menées à l\'UF, les équipements, les étudiants chercheurs.')">
+        <div class="zone-label">Laboratoire</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Code explicatif -->
+  <div class="code-block">
+<span class="c-comment">&lt;!-- 1. L'image avec un lien vers la map --&gt;</span>
+<span class="c-tag">&lt;img</span> <span class="c-attr">src</span>=<span class="c-val">"campus.jpg"</span> <span class="c-attr">usemap</span>=<span class="c-val">"#campus-map"</span><span class="c-tag">&gt;</span>
+
+<span class="c-comment">&lt;!-- 2. La définition des zones cliquables --&gt;</span>
+<span class="c-tag">&lt;map</span> <span class="c-attr">name</span>=<span class="c-val">"campus-map"</span><span class="c-tag">&gt;</span>
+
+  <span class="c-comment">&lt;!-- Un rectangle : x1,y1, x2,y2 en pixels --&gt;</span>
+  <span class="c-tag">&lt;area</span> <span class="c-attr">shape</span>=<span class="c-val">"rect"</span>
+        <span class="c-attr">coords</span>=<span class="c-val">"120,80,320,220"</span>
+        <span class="c-attr">href</span>=<span class="c-val">"bibliotheque.html"</span>
+        <span class="c-attr">alt</span>=<span class="c-val">"Bibliothèque"</span><span class="c-tag">&gt;</span>
+
+  <span class="c-comment">&lt;!-- Un cercle : cx, cy, rayon --&gt;</span>
+  <span class="c-tag">&lt;area</span> <span class="c-attr">shape</span>=<span class="c-val">"circle"</span>
+        <span class="c-attr">coords</span>=<span class="c-val">"500,150,60"</span>
+        <span class="c-attr">href</span>=<span class="c-val">"amphi.html"</span><span class="c-tag">&gt;</span>
+
+<span class="c-tag">&lt;/map&gt;</span>
+  </div>
+</div>
+
+<!-- ===== SECTION 2 : SVG ===== -->
+<div class="section" id="tab-svg">
+  <span class="tag">Technique moderne · Vidéo / Drone</span>
+  <h2 class="section-title">SVG superposé sur vidéo</h2>
+  <p class="section-desc">
+    Une couche SVG <strong>transparente et invisible</strong> flotte au-dessus de la vidéo drone.
+    Tu dessines des formes qui correspondent exactement aux bâtiments visibles dans la vidéo.
+    Survole et clique les zones ci-dessous — c'est exactement ce que verront tes visiteurs.
+  </p>
+
+  <div class="video-wrapper">
+    <!-- Simulation de la vue drone (remplace par ta vraie vidéo) -->
+    <div class="fake-campus">
+      <div class="batiment bat-a"></div>
+      <div class="batiment bat-b"></div>
+      <div class="batiment bat-c"></div>
+      <div class="chemin chemin-1"></div>
+      <div class="chemin chemin-2"></div>
+    </div>
+
+    <!-- LA COUCHE SVG PAR-DESSUS — c'est ça la magie -->
+    <svg class="svg-overlay" viewBox="0 0 100 56.25" preserveAspectRatio="none">
+
+      <!-- Zone Bibliothèque (polygone qui épouse le bâtiment) -->
+      <g onclick="ouvrirPopup('Bibliothèque', '📚', 'Documentaire sur la bibliothèque — les étudiants, les livres rares, l\'histoire du lieu.')">
+        <rect class="zone-svg" x="12" y="22" width="21" height="13" rx="0.5"/>
+        <text class="svg-label" x="22.5" y="30" text-anchor="middle">Bibliothèque</text>
+      </g>
+
+      <!-- Zone Amphithéâtre -->
+      <g onclick="ouvrirPopup('Amphithéâtre', '🎭', 'Documentaire sur l\'amphi principal — les cours, la vie étudiante, les grands événements du campus.')">
+        <rect class="zone-svg" x="53" y="18" width="24" height="17" rx="0.5"/>
+        <text class="svg-label" x="65" y="28" text-anchor="middle">Amphithéâtre</text>
+      </g>
+
+      <!-- Zone Laboratoire -->
+      <g onclick="ouvrirPopup('Laboratoire', '🔬', 'Documentaire sur le labo — les recherches, les équipements, les étudiants chercheurs de l\'UF.')">
+        <rect class="zone-svg" x="33" y="50" width="16" height="12" rx="0.5"/>
+        <text class="svg-label" x="41" y="58" text-anchor="middle">Laboratoire</text>
+      </g>
+
+      <!-- Points pulsants sur les chemins -->
+      <g class="pulse-dot" onclick="ouvrirPopup('Itinéraire · Entrée principale', '🛤️', 'Ce chemin relie l\'entrée du campus à la bibliothèque. On peut y superposer un tracé animé.')">
+        <circle class="bg" cx="48" cy="47" r="10"/>
+        <circle class="dot" cx="48" cy="47" r="3"/>
+      </g>
+
+    </svg>
+  </div>
+
+  <!-- Code explicatif -->
+  <div class="code-block">
+<span class="c-comment">&lt;!-- Le conteneur relatif qui "empile" vidéo + SVG --&gt;</span>
+<span class="c-tag">&lt;div</span> <span class="c-attr">style</span>=<span class="c-val">"position: relative"</span><span class="c-tag">&gt;</span>
+
+  <span class="c-comment">&lt;!-- Ta vidéo drone --&gt;</span>
+  <span class="c-tag">&lt;video</span> <span class="c-attr">src</span>=<span class="c-val">"drone-campus.mp4"</span> <span class="c-attr">autoplay</span> <span class="c-attr">muted</span> <span class="c-attr">loop</span><span class="c-tag">&gt;&lt;/video&gt;</span>
+
+  <span class="c-comment">&lt;!-- La couche SVG par-dessus — position absolute ! --&gt;</span>
+  <span class="c-tag">&lt;svg</span> <span class="c-attr">style</span>=<span class="c-val">"position:absolute; top:0; left:0; width:100%; height:100%"</span><span class="c-tag">&gt;</span>
+
+    <span class="c-comment">&lt;!-- Une zone cliquable sur la bibliothèque --&gt;</span>
+    <span class="c-tag">&lt;rect</span> <span class="c-attr">x</span>=<span class="c-val">"120"</span> <span class="c-attr">y</span>=<span class="c-val">"80"</span> <span class="c-attr">width</span>=<span class="c-val">"200"</span> <span class="c-attr">height</span>=<span class="c-val">"120"</span>
+          <span class="c-attr">fill</span>=<span class="c-val">"transparent"</span>
+          <span class="c-attr">onclick</span>=<span class="c-val">"ouvrirVideo('bibliotheque')"</span><span class="c-tag">/&gt;</span>
+
+    <span class="c-comment">&lt;!-- Une forme libre qui suit les contours d'un bâtiment --&gt;</span>
+    <span class="c-tag">&lt;polygon</span> <span class="c-attr">points</span>=<span class="c-val">"400,60 600,60 620,180 380,190"</span>
+             <span class="c-attr">fill</span>=<span class="c-val">"rgba(255,255,0,0.1)"</span>
+             <span class="c-attr">onclick</span>=<span class="c-val">"ouvrirVideo('amphi')"</span><span class="c-tag">/&gt;</span>
+
+  <span class="c-tag">&lt;/svg&gt;</span>
+<span class="c-tag">&lt;/div&gt;</span>
+  </div>
+</div>
+
+<!-- ===== POPUP ===== -->
+<div class="popup" id="popup" onclick="fermerPopup(event)">
+  <div class="popup-box">
+    <button class="popup-close-x" onclick="fermerPopup()">✕</button>
+    <div class="popup-icon" id="popup-icon"></div>
+    <h2 class="popup-title" id="popup-title"></h2>
+    <p class="popup-text" id="popup-text"></p>
+    <p style="font-size:0.75rem; color:#4a4040; margin-bottom:20px; font-style:italic;">
+      ↳ Ici s'ouvrirait ta vidéo documentaire liée à cet endroit du campus.
+    </p>
+    <button class="popup-close" onclick="fermerPopup()">Fermer</button>
+  </div>
+</div>
+
+<script>
+  function showTab(tab) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  function ouvrirPopup(titre, icone, texte) {
+    document.getElementById('popup-title').textContent = titre;
+    document.getElementById('popup-icon').textContent = icone;
+    document.getElementById('popup-text').textContent = texte;
+    document.getElementById('popup').classList.add('open');
+  }
+
+  function fermerPopup(e) {
+    if (!e || e.target === document.getElementById('popup')) {
+      document.getElementById('popup').classList.remove('open');
+    }
+  }
+</script>
+
+</body>
+</html>

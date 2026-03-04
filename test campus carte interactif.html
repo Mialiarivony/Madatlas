@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Campus · Carte Vidéo Interactive</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital@1&family=DM+Sans:wght@300;400&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0c0c0f;
+      color: #e8e2d9;
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px 20px;
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 1.6rem;
+      color: #c8b99a;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+    .sous-titre {
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #5a5040;
+      margin-bottom: 28px;
+      text-align: center;
+    }
+
+    /* =====================
+       CONTENEUR VIDÉO + SVG
+    ===================== */
+    .scene {
+      position: relative;        /* ← IMPORTANT : tout ce qui est "absolute" se positionne par rapport à lui */
+      width: 100%;
+      max-width: 860px;
+      aspect-ratio: 16 / 9;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #111;
+    }
+
+    /* La vidéo drone remplit tout le conteneur */
+    .scene video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* =====================
+       LA COUCHE SVG
+       Elle flotte PAR-DESSUS la vidéo
+    ===================== */
+    .svg-carte {
+      position: absolute;        /* ← se colle exactement sur la vidéo */
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      /* viewBox en pourcentages (0 à 100) pour que les zones
+         s'adaptent automatiquement à toutes les tailles d'écran */
+    }
+
+    /* Style des zones cliquables */
+    .zone {
+      fill: rgba(200, 185, 154, 0.07);
+      stroke: #c8b99a;
+      stroke-width: 0.4;
+      stroke-dasharray: 4 2;
+      cursor: pointer;
+      transition: fill 0.25s ease, stroke-dasharray 0.25s;
+    }
+    .zone:hover {
+      fill: rgba(200, 185, 154, 0.28);
+      stroke-dasharray: none;    /* trait plein au survol */
+    }
+
+    /* Texte du nom du lieu dans le SVG */
+    .zone-nom {
+      fill: #e8e2d9;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 2px;            /* En unités SVG — ajuste si trop petit/grand */
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+      pointer-events: none;      /* Le texte ne "vole" pas les clics */
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    /* Le nom apparaît quand on survole le groupe */
+    .zone-group:hover .zone-nom { opacity: 1; }
+
+    /* Point pulsant (optionnel, joli effet) */
+    .point-pulse {
+      cursor: pointer;
+    }
+    .point-pulse .halo {
+      fill: #c8b99a;
+      opacity: 0.15;
+      animation: pulse 2.2s ease-in-out infinite;
+    }
+    .point-pulse .coeur {
+      fill: #c8b99a;
+    }
+    @keyframes pulse {
+      0%, 100% { r: 2; opacity: 0.15; }
+      50%       { r: 4; opacity: 0.05; }
+    }
+
+    /* =====================
+       POPUP
+    ===================== */
+    .popup-fond {
+      display: none;
+      position: fixed;
+      inset: 0;                  /* top:0 left:0 right:0 bottom:0 en une ligne */
+      background: rgba(8, 8, 12, 0.88);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .popup-fond.ouvert { display: flex; }
+
+    .popup {
+      background: #16161e;
+      border: 1px solid #2e2a22;
+      border-radius: 6px;
+      width: 100%;
+      max-width: 620px;
+      overflow: hidden;
+      animation: glisser 0.35s ease;
+    }
+    @keyframes glisser {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* La vidéo documentaire dans la popup */
+    .popup-video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0a0a0a;
+      display: block;
+    }
+
+    .popup-contenu {
+      padding: 24px 28px 28px;
+    }
+    .popup-lieu {
+      font-size: 0.65rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #c8b99a;
+      margin-bottom: 6px;
+    }
+    .popup-titre {
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 1.4rem;
+      color: #e8e2d9;
+      margin-bottom: 12px;
+    }
+    .popup-texte {
+      font-size: 0.85rem;
+      color: #7a7060;
+      line-height: 1.85;
+      margin-bottom: 22px;
+    }
+
+    .popup-bas {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn-fermer {
+      padding: 9px 22px;
+      background: transparent;
+      border: 1px solid #3a3428;
+      color: #7a7060;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      border-radius: 3px;
+      transition: all 0.2s;
+    }
+    .btn-fermer:hover {
+      border-color: #c8b99a;
+      color: #c8b99a;
+    }
+    .popup-info-src {
+      font-size: 0.72rem;
+      color: #3a3428;
+      font-style: italic;
+    }
+
+  </style>
+</head>
+<body>
+
+  <h1>Campus de Fianarantsoa</h1>
+  <p class="sous-titre">Survole la carte · Clique pour découvrir</p>
+
+  <!-- ======================================
+       CONTENEUR PRINCIPAL : vidéo + SVG
+  ======================================= -->
+  <div class="scene">
+
+    <!-- 🎬 TA VIDÉO DRONE
+         Remplace "drone-campus.mp4" par le nom de ton fichier
+         Place le fichier .mp4 dans le même dossier que ce .html -->
+    <video
+      src="drone-campus.mp4"
+      autoplay
+      muted
+      loop
+      playsinline
+    ></video>
+
+    <!-- ======================================
+         LA COUCHE SVG
+         viewBox="0 0 100 56.25" = on travaille
+         en % (100 de large, 56.25 de haut car 16:9)
+         Comme ça les coordonnées sont en %,
+         pas en pixels — ça marche sur tous les écrans !
+    ======================================= -->
+    <svg
+      class="svg-carte"
+      viewBox="0 0 100 56.25"
+      preserveAspectRatio="none"
+    >
+
+      <!-- ============================
+           ZONE 1 — Bibliothèque
+           x="..." y="..." : coin haut-gauche
+           width="..." height="..." : taille
+           
+           👉 COMMENT TROUVER TES COORDONNÉES :
+           Ouvre ta vidéo en plein écran, fais une
+           capture d'écran, ouvre-la dans Paint ou
+           Canva, et regarde où se trouve le bâtiment
+           en % de la largeur et hauteur totales.
+      ============================= -->
+      <g class="zone-group" onclick="ouvrirPopup('bibliotheque')">
+        <rect
+          class="zone"
+          x="10" y="18"
+          width="20" height="16"
+          rx="0.5"
+        />
+        <text class="zone-nom" x="20" y="27" text-anchor="middle">
+          Bibliothèque
+        </text>
+      </g>
+
+      <!-- ============================
+           ZONE 2 — Amphithéâtre
+      ============================= -->
+      <g class="zone-group" onclick="ouvrirPopup('amphi')">
+        <rect
+          class="zone"
+          x="52" y="15"
+          width="24" height="18"
+          rx="0.5"
+        />
+        <text class="zone-nom" x="64" y="25" text-anchor="middle">
+          Amphithéâtre
+        </text>
+      </g>
+
+      <!-- ============================
+           ZONE 3 — Laboratoire
+           (utilise un polygone pour une forme libre)
+           points = liste de x,y x,y x,y...
+      ============================= -->
+      <g class="zone-group" onclick="ouvrirPopup('labo')">
+        <polygon
+          class="zone"
+          points="32,42 50,40 52,54 30,55"
+        />
+        <text class="zone-nom" x="41" y="49" text-anchor="middle">
+          Laboratoire
+        </text>
+      </g>
+
+      <!-- ============================
+           POINTS PULSANTS (optionnel)
+           Pour signaler les zones sans rectangle
+      ============================= -->
+      <g class="point-pulse" onclick="ouvrirPopup('bibliotheque')">
+        <circle class="halo" cx="20" cy="26" r="2"/>
+        <circle class="coeur" cx="20" cy="26" r="1.2"/>
+      </g>
+      <g class="point-pulse" onclick="ouvrirPopup('amphi')">
+        <circle class="halo" cx="64" cy="24" r="2"/>
+        <circle class="coeur" cx="64" cy="24" r="1.2"/>
+      </g>
+      <g class="point-pulse" onclick="ouvrirPopup('labo')">
+        <circle class="halo" cx="41" cy="48" r="2"/>
+        <circle class="coeur" cx="41" cy="48" r="1.2"/>
+      </g>
+
+    </svg>
+  </div>
+
+
+  <!-- ======================================
+       POPUP
+  ======================================= -->
+  <div class="popup-fond" id="popup-fond" onclick="fermerSiExterieur(event)">
+    <div class="popup" id="popup-boite">
+
+      <!-- 🎬 La vidéo documentaire liée au lieu -->
+      <video
+        class="popup-video"
+        id="popup-video"
+        src=""
+        controls
+        preload="none"
+      ></video>
+
+      <div class="popup-contenu">
+        <p class="popup-lieu" id="popup-lieu"></p>
+        <h2 class="popup-titre" id="popup-titre"></h2>
+        <p class="popup-texte" id="popup-texte"></p>
+        <div class="popup-bas">
+          <button class="btn-fermer" onclick="fermerPopup()">← Retour à la carte</button>
+          <span class="popup-info-src" id="popup-duree"></span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- ======================================
+       JAVASCRIPT
+       C'est ici que tu configures tes zones :
+       remplace les infos et les noms de fichiers
+  ======================================= -->
+  <script>
+
+    // ============================================
+    // 📋 LES DONNÉES DE TES ZONES
+    // Modifie ce tableau pour personnaliser le site
+    // ============================================
+    const zones = {
+
+      bibliotheque: {
+        lieu:   "Campus · Bâtiment A",
+        titre:  "La Bibliothèque",
+        texte:  "Décris ici le documentaire sur la bibliothèque — ce qu'on y voit, qui parle, quelle histoire est racontée.",
+        video:  "doc-bibliotheque.mp4",   // ← remplace par ton fichier
+        duree:  "Documentaire · 8 min"
+      },
+
+      amphi: {
+        lieu:   "Campus · Bâtiment B",
+        titre:  "L'Amphithéâtre",
+        texte:  "Décris ici le documentaire sur l'amphi — les cours, la vie étudiante, les grands moments du campus.",
+        video:  "doc-amphi.mp4",          // ← remplace par ton fichier
+        duree:  "Documentaire · 12 min"
+      },
+
+      labo: {
+        lieu:   "Campus · Bâtiment C",
+        titre:  "Le Laboratoire",
+        texte:  "Décris ici le documentaire sur le labo — les recherches menées à l'UF, les étudiants chercheurs.",
+        video:  "doc-labo.mp4",           // ← remplace par ton fichier
+        duree:  "Documentaire · 6 min"
+      }
+
+    };
+
+    // ============================================
+    // FONCTIONS (tu n'as pas besoin de les modifier)
+    // ============================================
+
+    function ouvrirPopup(id) {
+      const data = zones[id];
+      if (!data) return;
+
+      // On remplit la popup avec les bonnes infos
+      document.getElementById('popup-lieu').textContent  = data.lieu;
+      document.getElementById('popup-titre').textContent = data.titre;
+      document.getElementById('popup-texte').textContent = data.texte;
+      document.getElementById('popup-duree').textContent = data.duree;
+
+      // On charge la bonne vidéo
+      const video = document.getElementById('popup-video');
+      video.src = data.video;
+      video.load();
+
+      // On affiche la popup
+      document.getElementById('popup-fond').classList.add('ouvert');
+    }
+
+    function fermerPopup() {
+      // On ferme et on arrête la vidéo
+      const video = document.getElementById('popup-video');
+      video.pause();
+      video.src = "";
+      document.getElementById('popup-fond').classList.remove('ouvert');
+    }
+
+    // Ferme si on clique en dehors de la popup
+    function fermerSiExterieur(event) {
+      if (event.target === document.getElementById('popup-fond')) {
+        fermerPopup();
+      }
+    }
+
+    // Ferme avec la touche Échap
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') fermerPopup();
+    });
+
+  </script>
+
+</body>
+</html>
